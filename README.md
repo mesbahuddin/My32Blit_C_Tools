@@ -1,0 +1,67 @@
+# My32Blit_C Asset Tools
+
+A port of the official 32Blit tools to a pure-C compatible pipeline.
+
+## Tools
+
+- `blit_build.py`: ELF to `.blit` packager (RELO + Metadata).
+- `blit_pack.py`: Simple binary to C array packer.
+- `blit_assets.py`: Main asset pipeline (converts PNG, TMX, TTF via `assets.yml`).
+- `blit_image.py`: Standalone image to SPRITE converter.
+- `blit_map.py`: Standalone Tiled TMX to MTMX converter.
+- `blit_font.py`: Standalone font converter.
+- `blit_cmake.py`: CMake dependency generator.
+
+## Requirements
+
+Set up a virtual environment and install the required dependencies (Pillow, PyYAML):
+
+```bash
+# Create a virtual environment
+python -m venv .venv
+
+# Activate (Windows PowerShell)
+.venv\Scripts\Activate.ps1
+
+# Activate (Linux / macOS)
+source .venv/bin/activate
+
+# Install requirements
+pip install -r requirements.txt
+```
+
+For detailed specifications of the image, map, and font compilers, see the **[Asset & Packing Tools Reference Manual](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C_Tools/docs/tools_reference.md)**.
+
+
+## Usage
+
+### Asset Pipeline
+
+Create an `assets.yml`:
+```yaml
+assets.c:
+  prefix: asset_
+  sprites/*.png:
+    name: sprite_{filename}
+    transparent: 255,0,255
+  maps/level0.tmx:
+    name: map_level0
+    empty_tile: 255
+```
+
+Run the pipeline:
+```bash
+python blit_assets.py --config assets.yml --output build/
+```
+
+### Metadata Packager
+
+```bash
+python blit_build.py --input game.elf --output game.blit --metadata metadata.yml
+```
+
+## Binary Formats
+
+- **SPRITE**: Header ('SPRITE'), Type (PK/RL/RW), Dimensions, Palette, Pixels.
+- **MTMX**: Header ('MTMX'), Dimensions, Layer Count, Flags, Tile Data, Transforms.
+- **FONT**: Header ('FONT'), Metrics, Widths, Bitmaps.
