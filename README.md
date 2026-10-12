@@ -35,6 +35,11 @@ For detailed specifications of the image, map, and font compilers, see the **[As
 
 ## Usage
 
+For repeatable offline checks and fresh firmware/template builds, see
+[Phase 0 verification](docs/verification.md). Run `verify_workspace.py` using
+the tested environment in `requirements-verified.txt`; `--strict` rejects
+the baseline while known audit failures remain.
+
 ### Asset Pipeline
 
 Create an `assets.yml`:

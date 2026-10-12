@@ -2,3 +2,8 @@
 __pycache__/
 .vscode/
 *.pyc
+
+# Generated code indexes and caches
+.repowise/
+.gitnexus/
+build/

@@ -1,0 +1,160 @@
+"""Offline P0 verification for the three adjacent 32Blit C repositories."""
+import argparse
+from datetime import datetime, timezone
+import importlib.metadata
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import unittest
+
+TOOLS = Path(__file__).resolve().parent
+WORKSPACE = TOOLS.parent
+
+
+class RecordedResult(unittest.TextTestResult):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.records = []
+
+    def addSuccess(self, test):
+        super().addSuccess(test)
+        self.records.append(dict(test=test.id(), status='passed'))
+
+    def addExpectedFailure(self, test, error):
+        super().addExpectedFailure(test, error)
+        self.records.append(dict(test=test.id(), status='known_failure',
+                                 detail=self._exc_info_to_string(error, test)))
+
+    def addFailure(self, test, error):
+        super().addFailure(test, error)
+        self.records.append(dict(test=test.id(), status='failed',
+                                 detail=self._exc_info_to_string(error, test)))
+
+    def addError(self, test, error):
+        super().addError(test, error)
+        self.records.append(dict(test=test.id(), status='error',
+                                 detail=self._exc_info_to_string(error, test)))
+
+    def addSkip(self, test, reason):
+        super().addSkip(test, reason)
+        self.records.append(dict(test=test.id(), status='skipped', detail=reason))
+
+    def addUnexpectedSuccess(self, test):
+        super().addUnexpectedSuccess(test)
+        self.records.append(dict(test=test.id(), status='unexpected_success'))
+
+    def addSubTest(self, test, subtest, error):
+        super().addSubTest(test, subtest, error)
+        if error is not None:
+            self.records.append(dict(test=subtest.id(), status='failed',
+                                     detail=self._exc_info_to_string(error, test)))
+
+
+def run_command(command, log_path, records, cwd=None):
+    print('+ ' + subprocess.list2cmdline([str(arg) for arg in command]), flush=True)
+    try:
+        result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, errors='replace',
+                                env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'})
+        output, code = result.stdout, result.returncode
+    except OSError as error:
+        output, code = str(error) + '\n', 1
+    log_path.write_text(output, encoding='utf-8')
+    print(output, end='' if output.endswith('\n') else '\n', flush=True)
+    records.append(dict(command=[str(arg) for arg in command], exit_code=code,
+                        log=str(log_path)))
+    return code == 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--tools-only', action='store_true', help='Run offline tool fixtures without ARM builds')
+    parser.add_argument('--strict', action='store_true', help='Fail if any known failure remains (release gate)')
+    parser.add_argument('--build-root', type=Path, help='Parent directory for timestamped fresh builds/logs')
+    args = parser.parse_args()
+    parent = args.build_root or WORKSPACE / 'My32Blit_C' / 'build' / 'verification'
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+    output_dir = parent.resolve() / stamp
+    output_dir.mkdir(parents=True)
+    report = dict(timestamp_utc=stamp, python=sys.version,
+                  python_executable=sys.executable, platform=platform.platform(),
+                  dependencies={}, repositories={}, commands=[], tests=[])
+    # Do not let exported paths from another run turn --tools-only into
+    # checks of stale build artifacts.
+    for key in ('BLIT_VERIFY_APP_ELF', 'BLIT_VERIFY_FIRMWARE_ELF',
+                'BLIT_VERIFY_LAYOUT_REPORT', 'BLIT_VERIFY_SPRITE_REPORT'):
+        os.environ.pop(key, None)
+    requirements = TOOLS / 'requirements-verified.txt'
+    for line in requirements.read_text().splitlines():
+        if not line or line.startswith('#'):
+            continue
+        name, expected = line.split('==')
+        try:
+            actual = importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            actual = None
+        report['dependencies'][name] = dict(expected=expected, actual=actual)
+    mismatches = [name for name, versions in report['dependencies'].items()
+                  if versions['actual'] != versions['expected']]
+    success = not mismatches
+    if mismatches:
+        print('Dependency mismatch; install requirements-verified.txt: ' + ', '.join(mismatches))
+
+    for name in ('My32Blit_C', 'My32Blit_C_Tools', 'My32Blit_C_Boilerplate'):
+        path = WORKSPACE / name
+        if shutil.which('git') and (path / '.git').exists():
+            command = ['git', '-c', f'safe.directory={path.as_posix()}', '-C', str(path),
+                       'log', '-1', '--format=%H %s']
+            result = subprocess.run(command, capture_output=True, text=True)
+            report['repositories'][name] = result.stdout.strip() if result.returncode == 0 else 'unavailable'
+        else:
+            report['repositories'][name] = 'not a Git checkout'
+
+    if not args.tools_only and success:
+        for executable in ('cmake', 'ninja', 'arm-none-eabi-gcc'):
+            success = run_command([executable, '--version'], output_dir / f'{executable}-version.log',
+                                  report['commands']) and success
+        if success:
+            toolchain = WORKSPACE / 'My32Blit_C/cmake/toolchains/gcc-arm-none-eabi.cmake'
+            for name, source in (('firmware', 'My32Blit_C'), ('boilerplate', 'My32Blit_C_Boilerplate')):
+                build = output_dir / name
+                configure = ['cmake', '-S', str(WORKSPACE / source), '-B', str(build), '-G', 'Ninja',
+                             f'-DCMAKE_TOOLCHAIN_FILE={toolchain.as_posix()}', '-DCMAKE_BUILD_TYPE=MinSizeRel']
+                configured = run_command(configure, output_dir / f'{name}-configure.log', report['commands'])
+                built = configured and run_command(['cmake', '--build', str(build)],
+                                                     output_dir / f'{name}-build.log', report['commands'])
+                success = built and success
+            if success:
+                os.environ['BLIT_VERIFY_APP_ELF'] = str(output_dir / 'boilerplate/my_game.elf')
+                os.environ['BLIT_VERIFY_FIRMWARE_ELF'] = str(output_dir / 'firmware/My32Blit_C.elf')
+                os.environ['BLIT_VERIFY_LAYOUT_REPORT'] = str(output_dir / 'memory-layout.json')
+                os.environ['BLIT_VERIFY_SPRITE_REPORT'] = str(output_dir / 'sprite-contract.json')
+
+    if success:
+        # Module names are loaded only after build paths are exported so
+        # @skipUnless reflects this invocation, not a prior cached session.
+        suite = unittest.defaultTestLoader.discover(str(TOOLS / 'tests'), top_level_dir=str(TOOLS))
+        with (output_dir / 'tests.log').open('w', encoding='utf-8') as log:
+            result = unittest.TextTestRunner(stream=log, verbosity=2,
+                                            resultclass=RecordedResult).run(suite)
+        print((output_dir / 'tests.log').read_text(), end='')
+        report['tests'] = result.records
+        report['tests_run'] = result.testsRun
+        report['known_failures'] = len(result.expectedFailures)
+        report['skipped'] = len(result.skipped)
+        success = result.wasSuccessful() and (not args.strict or not result.expectedFailures)
+    report['status'] = ('baseline_reproduced_with_known_failures' if success and report.get('known_failures')
+                        else 'passed' if success else 'failed')
+    report['mode'] = 'tools_only' if args.tools_only else 'fresh_builds_and_tools'
+    report_path = output_dir / 'verification.json'
+    report_path.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    print(f"Verification: {report['status']}; report: {report_path}")
+    return 0 if success else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

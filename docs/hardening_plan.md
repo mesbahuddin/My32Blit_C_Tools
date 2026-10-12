@@ -8,4 +8,4 @@ Tools work is concentrated in P0 (regression fixtures), P2 (sprite contracts, co
 
 Recommended follow-on features are a minimal project generator, asset RAM/flash budget reports, and deterministic package diagnostics. Coordinate format/API changes with the SDK and record compatible repository commits together.
 
-No hardening implementation has started. The plan was written after committing the existing state; generated indexes and caches remain local.
+Phase 0 verification infrastructure is implemented; P1–P5 fixes have not started. See [verification](verification.md). Generated indexes and caches were deleted at the user's request and are now ignored.
