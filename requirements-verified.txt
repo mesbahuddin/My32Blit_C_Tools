@@ -1,4 +1,4 @@
-# Tested Python environment for Phase 0 verification (Python 3.14.3, Windows).
+# Tested Python environment for workspace verification (Python 3.14.3, Windows).
 # Direct and transitive runtime requirements, including TTF support.
 # Update deliberately: rerun verify_workspace.py and record the tested versions.
 bitarray==3.8.1
@@ -10,3 +10,5 @@ freetype-py==2.5.1
 pillow==12.2.0
 pyelftools==0.32
 PyYAML==6.0.3
+# Test-only ARM CPU emulation for actual compiled heap/startup routines.
+unicorn==2.1.4

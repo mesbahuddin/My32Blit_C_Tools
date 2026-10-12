@@ -68,12 +68,14 @@ class BuiltArtifacts(unittest.TestCase):
         with pathlib.Path(os.environ['BLIT_VERIFY_FIRMWARE_ELF']).open('rb') as file:
             firmware = ELFFile(file)
             symbols = firmware.get_section_by_name('.symtab')
-            heap_start = symbols.get_symbol_by_name('_end')[0]['st_value']
+            heap_start = symbols.get_symbol_by_name('__heap_start')[0]['st_value']
             system_buffers = firmware.get_section_by_name('.sys_buf')
-            self.assertGreaterEqual(system_buffers['sh_addr'], heap_start)
+            heap_end = symbols.get_symbol_by_name('__heap_end')[0]['st_value']
+            self.assertLessEqual(system_buffers['sh_addr'] + system_buffers['sh_size'], heap_start)
             diagnostics = dict(heap_start=hex(heap_start),
                                first_system_buffer=hex(system_buffers['sh_addr']),
-                               contiguous_heap_budget=system_buffers['sh_addr'] - heap_start,
+                               heap_end=hex(heap_end),
+                               contiguous_heap_budget=heap_end - heap_start,
                                app_hot_data_type=self.elf.get_section_by_name('.dtcm_data')['sh_type'])
         pathlib.Path(os.environ['BLIT_VERIFY_LAYOUT_REPORT']).write_text(
             json.dumps(diagnostics, indent=2) + '\n')

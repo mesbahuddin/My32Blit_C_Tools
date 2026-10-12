@@ -1,4 +1,4 @@
-# Phase 0 verification
+# Workspace verification (Phase 0 and Phase 1)
 
 The SDK, Tools, and Boilerplate must be adjacent checkouts named `My32Blit_C`, `My32Blit_C_Tools`, and `My32Blit_C_Boilerplate`. Verification resolves them relative to this script, so the working directory and drive letter do not matter.
 
@@ -69,5 +69,7 @@ See [Phase 0 results](../../My32Blit_C/docs/08_phase0_results.md) for the verifi
 Fixtures cover RW/PK/RL encoding/decoding, a legacy RELO/BLIT parser sample, map layers/empty tiles/transforms/16-bit indices, and a two-glyph font. Fresh package checks compare the complete packaged executable with the emitted `.bin` and inspect actual ELF relocation values. Memory and sprite reports capture the actual linked heap budget, HOT_DATA section type, and compressed pixel-storage sizes.
 
 These reports are diagnostic evidence, not runtime C-loader/allocator tests. Executable C boundary tests, failure injection, and device checks are required in P1–P4. P0 does not claim all 12 audit findings are covered or corrected. Hardware remains untested.
+
+Phase 1 adds pinned Unicorn CPU emulation and builds three small ARM fixtures from the production heap/startup sources. The full command now runs 18 tests, with 14 passing and four P2 expected failures. It also verifies two oversized custom-section fixtures are rejected by the linker; those intentional compiler errors are labeled `expected_rejection` in the command records. Actual heap and startup instructions are executed offline, including dirty-memory relaunch and retained-log checks. Peripheral initialization is bypassed in the reset-memory test. Device validation remains pending; see [P1 results and compatibility limits](../../My32Blit_C/docs/09_phase1_memory.md).
 
 On this Codex host, the Windows sandbox prevents ARM GCC from starting with an Illegal System DLL Relocation error. Running the command through the approved external execution path worked. A compiler startup failure is an environment failure, not an expected regression.

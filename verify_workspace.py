@@ -1,4 +1,4 @@
-"""Offline P0 verification for the three adjacent 32Blit C repositories."""
+"""Offline build, format, and ARM memory verification for adjacent 32Blit repositories."""
 import argparse
 from datetime import datetime, timezone
 import importlib.metadata
@@ -86,7 +86,7 @@ def main():
     # Do not let exported paths from another run turn --tools-only into
     # checks of stale build artifacts.
     for key in ('BLIT_VERIFY_APP_ELF', 'BLIT_VERIFY_FIRMWARE_ELF',
-                'BLIT_VERIFY_LAYOUT_REPORT', 'BLIT_VERIFY_SPRITE_REPORT'):
+                'BLIT_VERIFY_LAYOUT_REPORT', 'BLIT_VERIFY_SPRITE_REPORT', 'BLIT_VERIFY_CPU_DIR'):
         os.environ.pop(key, None)
     requirements = TOOLS / 'requirements-verified.txt'
     for line in requirements.read_text().splitlines():
@@ -133,6 +133,37 @@ def main():
                 os.environ['BLIT_VERIFY_FIRMWARE_ELF'] = str(output_dir / 'firmware/My32Blit_C.elf')
                 os.environ['BLIT_VERIFY_LAYOUT_REPORT'] = str(output_dir / 'memory-layout.json')
                 os.environ['BLIT_VERIFY_SPRITE_REPORT'] = str(output_dir / 'sprite-contract.json')
+
+                cpu_dir = output_dir / 'cpu'
+                cpu_dir.mkdir()
+                fixtures = WORKSPACE / 'My32Blit_C/src/test/unit/memory'
+                common = ['arm-none-eabi-gcc', '-mcpu=cortex-m7', '-mthumb', '-O2',
+                          '-ffunction-sections', '-fdata-sections', '-nostdlib',
+                          '-Wl,--gc-sections', '-I' + str(WORKSPACE / 'My32Blit_C/src/sdk')]
+                for name, source in (
+                    ('firmware-heap', WORKSPACE / 'My32Blit_C/src/platform/utils/sysmem.c'),
+                    ('app-heap', WORKSPACE / 'My32Blit_C_Boilerplate/syscalls.c')):
+                    command = common + [str(source), str(fixtures / 'heap_fixture.c'),
+                                        '-T' + str(fixtures / 'heap_fixture.ld'),
+                                        '-o', str(cpu_dir / f'{name}.elf')]
+                    success = run_command(command, output_dir / f'{name}-compile.log',
+                                          report['commands']) and success
+                command = common + [str(fixtures / 'startup_fixture.c'),
+                                    str(WORKSPACE / 'My32Blit_C/standalone/startup_user.S'),
+                                    '-T' + str(WORKSPACE / 'My32Blit_C/src/sdk/app.ld'),
+                                    '-o', str(cpu_dir / 'startup.elf')]
+                success = run_command(command, output_dir / 'startup-compile.log',
+                                      report['commands']) and success
+                for flag, region in (('MEMORY_OVERSIZE_D2', 'RAM_D2'),
+                                     ('MEMORY_OVERSIZE_HOT', 'DTCMRAM')):
+                    log = output_dir / f'{flag.lower()}-reject.log'
+                    oversized = command[:-2] + [f'-D{flag}', '-o', str(cpu_dir / f'{flag}.elf')]
+                    accepted = run_command(oversized, log, report['commands'])
+                    report['commands'][-1]['expected_rejection'] = True
+                    success = (not accepted and region in log.read_text() and
+                               'overflowed' in log.read_text()) and success
+                if success:
+                    os.environ['BLIT_VERIFY_CPU_DIR'] = str(cpu_dir)
 
     if success:
         # Module names are loaded only after build paths are exported so
