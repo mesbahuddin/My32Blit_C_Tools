@@ -64,6 +64,8 @@ This explicitly skips ARM artifact checks and cannot verify firmware/template co
 
 ## Coverage and remaining work
 
+See [Phase 0 results](../../My32Blit_C/docs/08_phase0_results.md) for the verified three-repository commit combination. Both fresh working-checkout builds and committed Git-archive exports ran all 14 checks: 10 passed, four expected failures, zero skipped. The exported sources used the already verified Python environment; dependency installation from scratch was not retested.
+
 Fixtures cover RW/PK/RL encoding/decoding, a legacy RELO/BLIT parser sample, map layers/empty tiles/transforms/16-bit indices, and a two-glyph font. Fresh package checks compare the complete packaged executable with the emitted `.bin` and inspect actual ELF relocation values. Memory and sprite reports capture the actual linked heap budget, HOT_DATA section type, and compressed pixel-storage sizes.
 
 These reports are diagnostic evidence, not runtime C-loader/allocator tests. Executable C boundary tests, failure injection, and device checks are required in P1–P4. P0 does not claim all 12 audit findings are covered or corrected. Hardware remains untested.
