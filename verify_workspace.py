@@ -148,6 +148,11 @@ def main():
                                         '-o', str(cpu_dir / f'{name}.elf')]
                     success = run_command(command, output_dir / f'{name}-compile.log',
                                           report['commands']) and success
+                command = common + [str(fixtures / 'input_fixture.c'),
+                                    '-T' + str(fixtures / 'input_fixture.ld'), '-lgcc',
+                                    '-o', str(cpu_dir / 'input.elf')]
+                success = run_command(command, output_dir / 'input-compile.log',
+                                      report['commands']) and success
                 command = common + [str(fixtures / 'startup_fixture.c'),
                                     str(WORKSPACE / 'My32Blit_C/standalone/startup_user.S'),
                                     '-T' + str(WORKSPACE / 'My32Blit_C/src/sdk/app.ld'),
