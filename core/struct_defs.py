@@ -29,6 +29,21 @@ class ImageSizeAdapter(Adapter):
         return obj + 8
 
 class ImageCompressor(Adapter):
+    def validate(self, obj, encoded):
+        data = obj['data']
+        if obj.get('type') not in (None, 'RW', 'PK', 'RL'):
+            raise ValueError('Unknown sprite encoding')
+        if not 0 < data['width'] <= 32767 or not 0 < data['height'] <= 32767:
+            raise ValueError('Invalid sprite dimensions')
+        if not 1 <= len(data['palette']) <= 256:
+            raise ValueError('Invalid sprite palette size')
+        if not encoded or obj.get('type') == 'RW':
+            pixels = data['pixels']
+            if len(pixels) != self.num_pixels(obj):
+                raise ValueError('Sprite pixel count does not match dimensions')
+            if any(pixel >= len(data['palette']) for pixel in pixels):
+                raise ValueError('Sprite pixel index exceeds palette')
+
     def bit_length(self, obj):
         """Compute the required bit length for image data.
         Uses the count of items in the palette to determine how
@@ -43,13 +58,16 @@ class ImageCompressor(Adapter):
         return obj['data']['width'] * obj['data']['height']
 
     def _decode(self, obj, context, path):
+        self.validate(obj, encoded=True)
         if obj['type'] != 'RW':
             obj['data']['pixels'] = packers[obj['type']].decompress(
                 obj['data']['pixels'], self.bit_length(obj), self.num_pixels(obj)
             )
+        self.validate(obj, encoded=False)
         return obj
 
     def _encode(self, obj, context, path):
+        self.validate(obj, encoded=False)
         obj = obj.copy()   # we are going to mutate this, so make a deep copy
         obj['data'] = obj['data'].copy()
         bl = self.bit_length(obj)

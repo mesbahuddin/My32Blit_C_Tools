@@ -23,9 +23,13 @@ def make_symbol_name(base=None, working_path=None, input_file=None, prefix=None)
     name = re.sub('[^0-9A-Za-z_]', '_', name).lower()
     if prefix:
         name = prefix + name
+    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
+        raise ValueError(f'Invalid C asset symbol: {name}')
     return name
 
 def build_asset(path, builder_type, **options):
+    if builder_type not in (None, 'image', 'map', 'font', 'raw', 'binary'):
+        raise ValueError(f'Unknown asset builder: {builder_type}')
     ext = path.suffix.lower()
     data = path.read_bytes()
     
@@ -70,35 +74,58 @@ def main(config, output_dir, force, compress):
     dest_path.mkdir(parents=True, exist_ok=True)
     
     with open(config_path, 'r') as f:
-        cfg = yaml.safe_load(f)
+        try:
+            cfg = yaml.safe_load(f)
+        except yaml.YAMLError as error:
+            raise click.ClickException(f'{config_path}: {error}') from error
         
-    for target, assets in cfg.items():
+    if not isinstance(cfg, dict) or not cfg:
+        raise click.ClickException(f'{config_path}: expected a nonempty target mapping')
+    if any(not isinstance(k, str) or not isinstance(v, dict) for k, v in cfg.items()):
+        raise click.ClickException(f'{config_path}: targets must map string names to asset mappings')
+    for target, assets in sorted(cfg.items()):
+        if not isinstance(target, str) or not isinstance(assets, dict):
+            raise click.ClickException(f'{config_path}: invalid target definition')
+        assets = assets.copy()
         print(f"Building target: {target}")
         target_path = dest_path / target
+        if not target_path.resolve().is_relative_to(dest_path.resolve()):
+            raise click.ClickException(f'{config_path}: target escapes output directory: {target}')
+        target_path.parent.mkdir(parents=True, exist_ok=True)
         header_path = target_path.with_suffix('.h')
         
         prefix = assets.pop('prefix', None)
         target_type = assets.pop('type', 'c') # 'c' or 'raw'
+        if target_type not in ('c', 'raw'):
+            raise click.ClickException(f'{config_path}: unknown target type: {target_type}')
         
         target_assets = {} # name -> bytes
+        if any(not isinstance(pattern, str) for pattern in assets):
+            raise click.ClickException(f'{config_path}: asset patterns must be strings')
         
-        for pattern, options in assets.items():
+        for pattern, options in sorted(assets.items()):
             # options can be a string (name) or a dict
             if isinstance(options, str):
                 options = {'name': options}
             elif options is None:
                 options = {}
+            if not isinstance(options, dict):
+                raise click.ClickException(f'{config_path}: invalid options for {pattern}')
             
             # Handle globs
-            files = list(working_path.glob(pattern))
+            files = sorted(working_path.glob(pattern))
             if not files:
-                print(f"Warning: No files found for pattern {pattern}")
-                continue
+                raise click.ClickException(f'{config_path}: no files match {pattern}')
                 
             for input_file in files:
                 # Clone options and remove 'name'
                 asset_opts = options.copy()
-                asset_name = make_symbol_name(asset_opts.pop('name', None), working_path, input_file, prefix)
+                try:
+                    asset_name = make_symbol_name(asset_opts.pop('name', None), working_path, input_file, prefix)
+                except (ValueError, KeyError) as error:
+                    raise click.ClickException(f'{input_file}: {error}') from error
+                if asset_name in target_assets:
+                    raise click.ClickException(f'{input_file}: duplicate asset symbol {asset_name}')
                 builder_type = asset_opts.pop('builder', asset_opts.pop('type', None))
                 
                 # Resolve paths in options relative to working_path
@@ -107,7 +134,10 @@ def main(config, output_dir, force, compress):
                         asset_opts[opt_key] = str(working_path / asset_opts[opt_key])
 
                 print(f"  {input_file.relative_to(working_path)} -> {asset_name}")
-                asset_data = build_asset(input_file, builder_type, **asset_opts)
+                try:
+                    asset_data = build_asset(input_file, builder_type, **asset_opts)
+                except Exception as error:
+                    raise click.ClickException(f'{input_file}: {error}') from error
                 target_assets[asset_name] = asset_data
                 
         if target_type == 'c':
@@ -120,11 +150,7 @@ def main(config, output_dir, force, compress):
                 target_path.write_bytes(list(target_assets.values())[0])
                 print(f"Done: {target_path} (raw)")
             else:
-                print(f"Error: Raw target {target} has multiple assets. Use 'c' type for packing.")
-
-if __name__ == '__main__':
-    main()
-rint(f"Error: Raw target {target} has multiple assets. Use 'c' type for packing.")
+                raise click.ClickException(f'{config_path}: raw target {target} requires exactly one asset')
 
 if __name__ == '__main__':
     main()

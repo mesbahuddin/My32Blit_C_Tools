@@ -43,6 +43,8 @@ class RL:
 
     @staticmethod
     def decompress(data, bit_length, output_length):
+        if not 1 <= bit_length <= 8 or output_length < 0:
+            raise ValueError('Invalid RLE bit width or pixel count')
         stream = ConstBitStream(bytes=data)
         result = []
         while len(result) < output_length:
@@ -51,7 +53,11 @@ class RL:
                 count = stream.read(8).uint + 1
             else:
                 count = 1
+            if count > output_length - len(result):
+                raise ValueError('RLE run exceeds pixel count')
             result.extend([stream.read(bit_length).uint] * count)
+        if stream.len - stream.pos >= 8 or (stream.pos < stream.len and stream.read(stream.len - stream.pos).uint):
+            raise ValueError('Invalid RLE padding')
         return bytes(result)
 
 
@@ -62,7 +68,16 @@ class PK:
 
     @staticmethod
     def decompress(data, bit_length, num_pixels):
-        return bytes(i.uint for i in Bits(bytes=data).cut(bit_length))
+        if not 1 <= bit_length <= 8 or num_pixels < 0:
+            raise ValueError('Invalid packed bit width or pixel count')
+        needed = bit_length * num_pixels
+        if len(data) != (needed + 7) // 8:
+            raise ValueError('Packed pixel length mismatch')
+        stream = ConstBitStream(bytes=data)
+        result = bytes(stream.read(bit_length).uint for _ in range(num_pixels))
+        if stream.pos < stream.len and stream.read(stream.len - stream.pos).uint:
+            raise ValueError('Invalid packed padding')
+        return result
 
 
 packers = {cls.__name__: cls for cls in (PK, RL)}

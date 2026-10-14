@@ -9,12 +9,10 @@ from elftools.elf.elffile import ELFFile
 from core.compression import PK
 
 class ToolsRegressions(unittest.TestCase):
-    @unittest.expectedFailure
     def test_audit_12_asset_module_imports(self):
         # Phase 2: the module currently executes a stray rint() on import.
         importlib.import_module('blit_assets')
 
-    @unittest.expectedFailure
     def test_packed_decoder_does_not_return_padding_as_pixels(self):
         # Newly captured during P0: padding bits are not additional pixels.
         pixels = bytes([0, 1, 0])
@@ -42,14 +40,12 @@ class BuiltArtifacts(unittest.TestCase):
         self.assertEqual(package[payload_start:payload_start + len(binary)], binary)
         self.assertEqual(package[payload_start + len(binary):][:8], b'BLITMETA')
 
-    @unittest.expectedFailure
     def test_audit_10_header_pointers_relocate(self):
         base = self.elf.get_section_by_name('.text')['sh_addr']
         required = {base + offset for offset in (4, 8, 12, 16)}
         self.assertTrue(required <= self.relocations,
                         f'Missing header relocations: {sorted(required - self.relocations)}')
 
-    @unittest.expectedFailure
     def test_audit_10_ram_pointers_are_not_flash_relocations(self):
         data = self.elf.get_section_by_name('.data')
         symbols = self.elf.get_section_by_name('.symtab')

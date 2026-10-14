@@ -153,12 +153,55 @@ def main():
                                     '-o', str(cpu_dir / 'input.elf')]
                 success = run_command(command, output_dir / 'input-compile.log',
                                       report['commands']) and success
+                graphics = WORKSPACE / 'My32Blit_C/src/sdk/engine/graphics'
+                command = common + ['-DBLIT_APP_BUILD', '-fno-builtin',
+                                    '-I' + str(WORKSPACE / 'My32Blit_C/src/apps/launcher'),
+                                    str(fixtures / 'sprite_fixture.c'), str(graphics / 'surface.c'),
+                                    str(graphics / 'blend.c'), str(graphics / 'decode/sprite.c'),
+                                    str(WORKSPACE / 'My32Blit_C/src/apps/launcher/metadata.c'),
+                                    str(WORKSPACE / 'My32Blit_C/src/sdk/engine/types/rect.c'),
+                                    '-T' + str(fixtures / 'input_fixture.ld'), '-Wl,-e,sprite_test_load',
+                                    '-Wl,-u,sprite_test_pixel', '-Wl,-u,sprite_test_owned', '-Wl,-u,sprite_test_unload',
+                                    '-Wl,-u,sprite_test_blit', '-Wl,-u,sprite_test_palette_blit', '-Wl,-u,metadata_test_load',
+                                    '-Wl,-u,metadata_test_icon_size', '-Wl,-u,metadata_test_splash_size',
+                                    '-Wl,-u,metadata_test_prefix',
+                                    '-lgcc', '-o', str(cpu_dir / 'sprite.elf')]
+                success = run_command(command, output_dir / 'sprite-compile.log',
+                                      report['commands']) and success
+                command = common + ['-I' + str(fixtures / 'stubs'),
+                                    '-I' + str(WORKSPACE / 'My32Blit_C/src/sdk/engine'),
+                                    '-I' + str(WORKSPACE / 'My32Blit_C/src/apps/launcher'), '-fno-builtin',
+                                    str(fixtures / 'installer_fixture.c'),
+                                    str(WORKSPACE / 'My32Blit_C/src/apps/launcher/flash_installer.c'),
+                                    '-T' + str(fixtures / 'input_fixture.ld'), '-Wl,-e,installer_test_install',
+                                    '-lgcc', '-o', str(cpu_dir / 'installer.elf')]
+                success = run_command(command, output_dir / 'installer-compile.log', report['commands']) and success
                 command = common + [str(fixtures / 'startup_fixture.c'),
                                     str(WORKSPACE / 'My32Blit_C/standalone/startup_user.S'),
                                     '-T' + str(WORKSPACE / 'My32Blit_C/src/sdk/app.ld'),
                                     '-o', str(cpu_dir / 'startup.elf')]
                 success = run_command(command, output_dir / 'startup-compile.log',
                                       report['commands']) and success
+                packaged = common + [str(fixtures / 'package_fixture.c'),
+                                     str(WORKSPACE / 'My32Blit_C/standalone/startup_user.S'),
+                                     '-Wl,--emit-relocs', '-T' + str(WORKSPACE / 'My32Blit_C/src/sdk/app.ld'),
+                                     '-o', str(cpu_dir / 'package.elf')]
+                success = run_command(packaged, output_dir / 'package-fixture-compile.log', report['commands']) and success
+                success = run_command(['arm-none-eabi-objcopy', '-O', 'binary', str(cpu_dir / 'package.elf'),
+                                       str(cpu_dir / 'package.bin')], output_dir / 'package-fixture-binary.log', report['commands']) and success
+                success = run_command([sys.executable, str(TOOLS / 'blit_build.py'), 'relocs',
+                                       '--elf-file', str(cpu_dir / 'package.elf'), '--bin-file', str(cpu_dir / 'package.bin'),
+                                       '--output', str(cpu_dir / 'package.blit')], output_dir / 'package-fixture-pack.log', report['commands']) and success
+                unsupported = packaged[:-2] + ['-DPACKAGE_UNSUPPORTED_MOVW', '-o', str(cpu_dir / 'unsupported.elf')]
+                success = run_command(unsupported, output_dir / 'unsupported-compile.log', report['commands']) and success
+                success = run_command(['arm-none-eabi-objcopy', '-O', 'binary', str(cpu_dir / 'unsupported.elf'),
+                                       str(cpu_dir / 'unsupported.bin')], output_dir / 'unsupported-binary.log', report['commands']) and success
+                log = output_dir / 'unsupported-package-reject.log'
+                accepted = run_command([sys.executable, str(TOOLS / 'blit_build.py'), 'relocs',
+                                        '--elf-file', str(cpu_dir / 'unsupported.elf'), '--bin-file', str(cpu_dir / 'unsupported.bin'),
+                                        '--output', str(cpu_dir / 'unsupported.blit')], log, report['commands'])
+                report['commands'][-1]['expected_rejection'] = True
+                success = (not accepted and 'Unsupported MOVW/MOVT' in log.read_text()) and success
                 for flag, region in (('MEMORY_OVERSIZE_D2', 'RAM_D2'),
                                      ('MEMORY_OVERSIZE_HOT', 'DTCMRAM')):
                     log = output_dir / f'{flag.lower()}-reject.log'

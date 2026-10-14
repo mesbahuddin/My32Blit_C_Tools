@@ -5,6 +5,7 @@ A port of the official 32Blit tools to a pure-C compatible pipeline.
 ## Tools
 
 - `blit_build.py`: ELF to `.blit` packager (RELO + Metadata).
+- `blit.py`: Read-only package inspection and validation, including install offsets.
 - `blit_pack.py`: Simple binary to C array packer.
 - `blit_assets.py`: Main asset pipeline (converts PNG, TMX, TTF via `assets.yml`).
 - `blit_image.py`: Standalone image to SPRITE converter.
@@ -38,7 +39,8 @@ For detailed specifications of the image, map, and font compilers, see the **[As
 For repeatable offline checks and fresh firmware/template builds, see
 [Phase 0 verification](docs/verification.md). Run `verify_workspace.py` using
 the tested environment in `requirements-verified.txt`; `--strict` rejects
-the baseline while known audit failures remain.
+known audit failures and skipped checks. The P2 regressions now pass; see
+[P2 tools](docs/phase2.md).
 
 ### Asset Pipeline
 
@@ -62,7 +64,7 @@ python blit_assets.py --config assets.yml --output build/
 ### Metadata Packager
 
 ```bash
-python blit_build.py --input game.elf --output game.blit --metadata metadata.yml
+python blit_build.py relocs --elf-file game.elf --bin-file game.bin --output game.blit --metadata metadata.yml
 ```
 
 ## Binary Formats
