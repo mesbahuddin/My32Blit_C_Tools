@@ -149,6 +149,8 @@ def main():
                     success = run_command(command, output_dir / f'{name}-compile.log',
                                           report['commands']) and success
                 command = common + [str(fixtures / 'input_fixture.c'),
+                                    '-Wl,-u,input_calibration_valid', '-Wl,-u,input_calibration_checksum',
+                                    '-Wl,-u,input_axis',
                                     '-T' + str(fixtures / 'input_fixture.ld'), '-lgcc',
                                     '-o', str(cpu_dir / 'input.elf')]
                 success = run_command(command, output_dir / 'input-compile.log',

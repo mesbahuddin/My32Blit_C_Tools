@@ -45,3 +45,47 @@ class JoystickDpad(unittest.TestCase):
         self.assertEqual(self.sample(.39, physical=1), 1)
         self.word('input_enabled', 1)
         self.assertEqual(self.sample(.39), 0)
+
+
+    def calibration_record(self, **changes):
+        import zlib
+        values = dict(magic=0xCA1B0003, min_x=0, max_x=65535, min_y=0, max_y=65535,
+                      center_x=41000, center_y=32500, alpha=.15, decoupled=0, reserved=b"\0" * 3)
+        values.update(changes)
+        payload = struct.pack('<I6HfB3s', *values.values())
+        return payload + struct.pack('<I', zlib.crc32(payload))
+
+    def set_record(self, record):
+        self.image.cpu.mem_write(self.image.symbols['input_calibration'], record)
+
+    def axis(self, raw):
+        return struct.unpack('<f', struct.pack('<I', self.image.call('input_axis', raw)))[0]
+
+    def test_board_record_requires_crc_ranges_finite_filter_and_known_flags(self):
+        record = self.calibration_record()
+        self.set_record(record)
+        self.assertEqual(self.image.call('input_calibration_valid'), 1)
+        self.assertEqual(self.image.call('input_calibration_checksum'), struct.unpack('<I', record[-4:])[0])
+        for changes in (dict(magic=0xCA1B0002), dict(center_x=0), dict(center_y=65535),
+                        dict(min_x=42000), dict(max_y=32000), dict(alpha=float('nan')),
+                        dict(alpha=float('inf')), dict(alpha=0), dict(alpha=1.01),
+                        dict(decoupled=2), dict(reserved=b'abc')):
+            with self.subTest(changes=changes):
+                self.set_record(self.calibration_record(**changes))
+                self.assertEqual(self.image.call('input_calibration_valid'), 0)
+        for index in range(len(record)):
+            damaged = bytearray(record)
+            damaged[index] ^= 1
+            self.set_record(bytes(damaged))
+            self.assertEqual(self.image.call('input_calibration_valid'), 0)
+
+    def test_calibrated_axis_is_quiet_at_center_and_reaches_both_limits(self):
+        self.set_record(self.calibration_record())
+        for raw in (40000, 40950, 41000, 41050, 42000):
+            self.assertEqual(self.axis(raw), 0)
+        self.assertEqual(self.axis(0), -1)
+        self.assertEqual(self.axis(65535), 1)
+        values = [self.axis(raw) for raw in range(0, 65536, 100)]
+        self.assertEqual(values, sorted(values))
+        self.assertLess(self.axis(35000), 0)
+        self.assertGreater(self.axis(46000), 0)
