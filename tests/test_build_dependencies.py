@@ -1,6 +1,7 @@
 """Exercise the real CMake/Ninja graph on disposable sources, never the user's files."""
 from pathlib import Path
 import os
+import json
 import shutil
 import subprocess
 import sys
@@ -87,8 +88,13 @@ class IncrementalBuild(unittest.TestCase):
             '-DCMAKE_BUILD_TYPE=MinSizeRel')
         rebuild()
         initial = stamps()
+        budget_path = build / 'assets/my_game_asset_budget.json'
+        budget = json.loads(budget_path.read_text())
+        self.assertGreater(budget['totals']['encoded_bytes'], 0)
+        budget_stamp = budget_path.stat().st_mtime_ns
         rebuild()
         self.assertEqual(stamps(), initial, 'no-op build changed outputs')
+        self.assertEqual(budget_path.stat().st_mtime_ns, budget_stamp)
         image = source / 'assets/no-image.png'
         with Image.open(image) as original:
             changed = original.convert('RGBA')
@@ -167,3 +173,6 @@ class IncrementalBuild(unittest.TestCase):
         before = stamps()
         rebuild()
         self.assertEqual(stamps(), before, 'incremental graph never settles')
+        budget_path.unlink()
+        rebuild()
+        self.assertTrue(budget_path.is_file(), 'deleted budget report was not regenerated')

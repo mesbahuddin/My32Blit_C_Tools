@@ -70,6 +70,10 @@ Run the pipeline:
 python blit_assets.py --config assets.yml --output build/
 ```
 
+Each successful run also emits `asset-budget.json`: encoded payload bytes,
+sprite dimensions/palette/compression and estimated sprite load allocations.
+CMake builds use `<target>_asset_budget.json`. See [budget fields and limits](docs/asset_budget.md).
+
 ### Metadata Packager
 
 ```bash

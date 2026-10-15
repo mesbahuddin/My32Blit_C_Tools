@@ -8,6 +8,8 @@ from blit_map import tiled_to_binary
 from blit_font import process_image_font, process_ft_font
 from core.formatter import write_c_header, write_c_source
 import struct
+import json
+from core.budget import asset_cost, make_report
 
 def make_symbol_name(base=None, working_path=None, input_file=None, prefix=None):
     if base:
@@ -66,12 +68,17 @@ def build_asset(path, builder_type, **options):
 @click.option('--output', 'output_dir', type=click.Path(path_type=pathlib.Path), required=True, help='Output directory for generated files')
 @click.option('--force/--no-force', default=False, help='Force overwrite')
 @click.option('--compress/--no-compress', default=False, help='Enable automatic compression (PK/RL selection)')
-def main(config, output_dir, force, compress):
+@click.option('--report', type=click.Path(path_type=pathlib.Path), help='JSON budget path (default: OUTPUT/asset-budget.json)')
+def main(config, output_dir, force, compress, report):
     """32Blit Asset Pipeline."""
     config_path = pathlib.Path(config)
     working_path = config_path.parent
     dest_path = pathlib.Path(output_dir)
     dest_path.mkdir(parents=True, exist_ok=True)
+    report_path = report or dest_path / 'asset-budget.json'
+    records = []
+    if report_path.resolve() == config_path.resolve():
+        raise click.ClickException(f'{config_path}: budget report conflicts with config')
     
     with open(config_path, 'r') as f:
         try:
@@ -83,6 +90,11 @@ def main(config, output_dir, force, compress):
         raise click.ClickException(f'{config_path}: expected a nonempty target mapping')
     if any(not isinstance(k, str) or not isinstance(v, dict) for k, v in cfg.items()):
         raise click.ClickException(f'{config_path}: targets must map string names to asset mappings')
+    # Never let the report overwrite generated payloads or their headers.
+    for target in cfg:
+        output = dest_path / target
+        if report_path.resolve() in (output.resolve(), output.with_suffix('.h').resolve()):
+            raise click.ClickException(f'{config_path}: budget report conflicts with target {target}')
     for target, assets in sorted(cfg.items()):
         if not isinstance(target, str) or not isinstance(assets, dict):
             raise click.ClickException(f'{config_path}: invalid target definition')
@@ -118,6 +130,8 @@ def main(config, output_dir, force, compress):
                 raise click.ClickException(f'{config_path}: no files match {pattern}')
                 
             for input_file in files:
+                if report_path.resolve() == input_file.resolve():
+                    raise click.ClickException(f'{input_file}: budget report conflicts with input')
                 # Clone options and remove 'name'
                 asset_opts = options.copy()
                 try:
@@ -132,6 +146,8 @@ def main(config, output_dir, force, compress):
                 for opt_key in ['palette']:
                     if opt_key in asset_opts:
                         asset_opts[opt_key] = str(working_path / asset_opts[opt_key])
+                        if report_path.resolve() == pathlib.Path(asset_opts[opt_key]).resolve():
+                            raise click.ClickException(f'{input_file}: budget report conflicts with {opt_key}')
 
                 print(f"  {input_file.relative_to(working_path)} -> {asset_name}")
                 try:
@@ -139,6 +155,11 @@ def main(config, output_dir, force, compress):
                 except Exception as error:
                     raise click.ClickException(f'{input_file}: {error}') from error
                 target_assets[asset_name] = asset_data
+                is_image = builder_type == 'image' or (not builder_type and input_file.suffix.lower() in ('.png', '.gif', '.bmp'))
+                records.append(dict(target=target, symbol=asset_name,
+                    source=input_file.relative_to(working_path).as_posix(),
+                    source_bytes=input_file.stat().st_size,
+                    **asset_cost(asset_data, image=is_image)))
                 
         if target_type == 'c':
             write_c_header(header_path, target_assets.keys())
@@ -151,6 +172,14 @@ def main(config, output_dir, force, compress):
                 print(f"Done: {target_path} (raw)")
             else:
                 raise click.ClickException(f'{config_path}: raw target {target} requires exactly one asset')
+
+    budget = make_report(records)
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(json.dumps(budget, indent=2) + '\n', encoding='utf-8')
+    totals = budget['totals']
+    print(f"Asset budget: {totals['encoded_bytes']} encoded bytes; "
+          f"{totals['known_load_heap_bytes']} known load-heap bytes; "
+          f"{totals['unknown_load_heap_assets']} assets with unknown load heap. Report: {report_path}")
 
 if __name__ == '__main__':
     main()

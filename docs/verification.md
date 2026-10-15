@@ -53,3 +53,12 @@ The generator milestone passed **75 checks**, adding five generator checks to th
 ## Optional memory/audio diagnostics
 
 The current strict gate passes **82 checks**, including compiled heap tracking, allocator failure classification, PCM capacity/drop/empty/reset counters, bounded snapshot buffers and API 1.1/1.2 compatibility. A generator check also rejects SDK revisions without the tracked-heap header. All 35 consumers still build/package and validate at three offsets. [Diagnostic contracts and device status](../../My32Blit_C/docs/16_optional_memory_audio_diagnostics.md).
+
+## Optional asset budget report
+
+The budget milestone passes **85 checks**, with no skips or expected failures.
+Three new tests cover RW/PK/RL and 1/3/256-entry palettes, unknown raw costs,
+deterministic mixed manifests, custom report paths and output-collision rejection.
+The existing ARM incremental build test additionally checks report creation,
+no-op stability and regeneration after deletion. The feature adds build reports
+without changing firmware or asset encoding. [Fields and limits](asset_budget.md).
