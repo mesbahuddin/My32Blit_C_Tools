@@ -21,7 +21,7 @@ Pop-Location
 - `--title`: 1-25 printable ASCII characters, defaults to the project name with spaces/title case. This matches the package metadata limit. A longer target name needs an explicit shorter title.
 - `--author`: 1-17 printable ASCII characters, defaults to `Your Name`.
 - `--save-id`: 1-48 ASCII letters/digits/underscore/hyphen, normalized to lowercase; defaults to the project name. Keep this stable across renames/releases and choose a different identity for an independent game. The starter sets the identity but does not save automatically.
-- `--sdk`: SDK checkout, defaults to the Tools sibling `My32Blit_C`. It must include the hardened build helper, standalone toolchain and shared callback declarations.
+- `--sdk`: SDK checkout, defaults to the Tools sibling `My32Blit_C`. It must include the hardened build helper, standalone toolchain, shared callback declarations and tracked heap/diagnostics headers.
 
 The project contains `game.c`, bounded `syscalls.c`, `metadata.yml`, `assets.yml`, `assets/icon.png`, `CMakeLists.txt`, `CMakePresets.json`, `.gitignore` and a local README. No network access, Git initialization, dependency installation, firmware flashing or SD deployment occurs during generation.
 

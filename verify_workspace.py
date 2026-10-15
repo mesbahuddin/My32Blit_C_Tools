@@ -219,7 +219,7 @@ def main():
                                     str(fixtures / 'bridge_fixture.c'), str(sdk_root / 'standalone/api_bridge.c'),
                                     '-T' + str(fixtures / 'input_fixture.ld'), '-Wl,-e,bridge_setup',
                                     '-Wl,-u,bridge_save', '-Wl,-u,bridge_load', '-Wl,-u,bridge_remove',
-                                    '-Wl,-u,bridge_tick', '-Wl,-u,bridge_caps', '-Wl,-u,bridge_optional_calls',
+                                    '-Wl,-u,bridge_tick', '-Wl,-u,bridge_caps', '-Wl,-u,bridge_optional_calls', '-Wl,-u,bridge_diagnostics',
                                     '-lgcc', '-o', str(cpu_dir / 'bridge.elf')]
                 success = run_command(command, output_dir / 'bridge-compile.log', report['commands']) and success
                 command = common + ['-fno-builtin', '-I' + str(fixtures / 'stubs'),
@@ -229,6 +229,17 @@ def main():
                                     '-Wl,-u,audio_reset', '-Wl,-u,audio_state',
                                     '-lgcc', '-o', str(cpu_dir / 'audio.elf')]
                 success = run_command(command, output_dir / 'audio-compile.log', report['commands']) and success
+                command = common + ['-fno-builtin', '-I' + str(fixtures / 'stubs'),
+                                    str(fixtures / 'diagnostics_fixture.c'),
+                                    str(sdk_root / 'src/sdk/engine/core/diagnostics.c'),
+                                    str(sdk_root / 'src/sdk/engine/audio/audio.c'),
+                                    str(sdk_root / 'standalone/diagnostic_alloc.c'),
+                                    str(WORKSPACE / 'My32Blit_C_Boilerplate/syscalls.c'),
+                                    '-T' + str(fixtures / 'heap_fixture.ld'), '-Wl,-e,diagnostic_start',
+                                    '-Wl,-u,diagnostic_snapshot', '-Wl,-u,diagnostic_adjust',
+                                    '-Wl,-u,diagnostic_request', '-Wl,-u,diagnostic_push', '-Wl,-u,diagnostic_tick',
+                                    '-lgcc', '-o', str(cpu_dir / 'diagnostics.elf')]
+                success = run_command(command, output_dir / 'diagnostics-compile.log', report['commands']) and success
                 command = common + [str(fixtures / 'startup_fixture.c'),
                                     str(WORKSPACE / 'My32Blit_C/standalone/startup_user.S'),
                                     '-T' + str(WORKSPACE / 'My32Blit_C/src/sdk/app.ld'),

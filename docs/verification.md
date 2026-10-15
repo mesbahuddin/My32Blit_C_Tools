@@ -48,4 +48,8 @@ The Tools workflow is manual and targets a self-hosted Windows runner labelled `
 
 ## First optional feature: minimal generator
 
-The current strict suite passes **75 checks**, adding five generator checks to the accepted 70-check P5 baseline. These validate metadata/paths/identities, preservation of an existing destination, invalid-input rejection, CLI behavior, and an actual generated project's preset build/package/ARM heap boundaries. The generated package validates at three install offsets. [Generator commands and evidence](project_generator.md). A physical run of the new starter remains unperformed; P5 hardware results are unchanged.
+The generator milestone passed **75 checks**, adding five generator checks to the accepted 70-check P5 baseline. These validate metadata/paths/identities, preservation of an existing destination, invalid-input rejection, CLI behavior, and an actual generated project's preset build/package/ARM heap boundaries. The generated package validates at three install offsets. [Generator commands and evidence](project_generator.md). A physical run of the new starter remains unperformed; P5 hardware results are unchanged.
+
+## Optional memory/audio diagnostics
+
+The current strict gate passes **82 checks**, including compiled heap tracking, allocator failure classification, PCM capacity/drop/empty/reset counters, bounded snapshot buffers and API 1.1/1.2 compatibility. A generator check also rejects SDK revisions without the tracked-heap header. All 35 consumers still build/package and validate at three offsets. [Diagnostic contracts and device status](../../My32Blit_C/docs/16_optional_memory_audio_diagnostics.md).

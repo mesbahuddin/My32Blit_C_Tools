@@ -36,7 +36,8 @@ def generate_project(output, *, name=None, title=None, author='Your Name', save_
         raise ValueError('save ID must be 1-48 ASCII letters/digits/_/-')
     identity = identity.lower()
     sdk = Path(sdk if sdk is not None else TOOLS.parent / 'My32Blit_C').resolve()
-    for relative in ('My32Blit_C.cmake', 'cmake/32blit-app.toolchain', 'src/sdk/engine/app_callbacks.h'):
+    for relative in ('My32Blit_C.cmake', 'cmake/32blit-app.toolchain',
+                     'src/sdk/engine/app_callbacks.h', 'src/sdk/engine/diagnostics.h'):
         if not (sdk / relative).is_file():
             raise ValueError(f'SDK is missing {relative}: {sdk}; select the hardened SDK with --sdk')
     for path in (output, sdk):

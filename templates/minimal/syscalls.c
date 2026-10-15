@@ -47,12 +47,17 @@ int _write(int file, char *ptr, int len) {
     return len;
 }
 
+extern char __heap_start, __heap_end;
+static uintptr_t heap_end;
+static blit_heap_monitor_t heap_monitor;
+bool blit_heap_get_state(blit_heap_state_t *out) {
+    return blit_heap_read_state((uintptr_t)&__heap_start, (uintptr_t)&__heap_end,
+                               heap_end, &heap_monitor, out);
+}
 caddr_t _sbrk(int incr) {
-    extern char __heap_start, __heap_end;
-    static uintptr_t heap_end;
     uintptr_t previous;
-    if (!blit_heap_adjust((uintptr_t)&__heap_start, (uintptr_t)&__heap_end,
-                          &heap_end, incr, &previous)) {
+    if (!blit_heap_adjust_tracked((uintptr_t)&__heap_start, (uintptr_t)&__heap_end,
+                          &heap_end, incr, &previous, &heap_monitor)) {
         errno = ENOMEM;
         return (caddr_t)-1;
     }

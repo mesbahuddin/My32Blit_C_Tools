@@ -77,6 +77,18 @@ class GameGenerator(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertIn('destination already exists', result.stderr)
 
+    def test_sdk_without_tracked_heap_support_is_rejected_before_creation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            sdk = Path(temp) / 'old-sdk'
+            for relative in ('My32Blit_C.cmake', 'cmake/32blit-app.toolchain', 'src/sdk/engine/app_callbacks.h'):
+                path = sdk / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text('')
+            target = Path(temp) / 'new_game'
+            with self.assertRaisesRegex(ValueError, 'diagnostics.h'):
+                generate_project(target, sdk=sdk)
+            self.assertFalse(target.exists())
+
 
 @unittest.skipUnless(os.environ.get('BLIT_VERIFY_APP_ELF'), 'full verification builds generated ARM project')
 class GeneratedProjectBuild(unittest.TestCase):
