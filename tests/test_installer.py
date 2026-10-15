@@ -9,6 +9,59 @@ from tests.test_memory import ArmImage
 
 @unittest.skipUnless(os.environ.get('BLIT_VERIFY_CPU_DIR'), 'Full verification builds ARM installer fixture')
 class StreamedInstaller(unittest.TestCase):
+    def status(self, image):
+        return [image.call('installer_test_status', field) for field in range(6)]
+
+    def trace(self, image):
+        count = image.read_word('installer_trace_count')
+        data = bytes(image.cpu.mem_read(image.symbols['installer_trace'], count * 24))
+        return list(struct.iter_unpack('<6I', data))
+
+    def test_progress_stages_complete_in_order_and_stay_bounded(self):
+        package, _, _ = self.package()
+        image = self.image(package)
+        self.assertEqual(image.call('installer_test_install'), 1)
+        trace = self.trace(image)
+        stages = [row[1] for i, row in enumerate(trace) if not i or row[1] != trace[i - 1][1]]
+        self.assertEqual(stages, [0, 1, 2, 4, 5, 6, 7, 8])
+        for i, row in enumerate(trace):
+            self.assertLessEqual(row[3], row[4])
+            if i and row[1] == trace[i - 1][1]:
+                self.assertGreaterEqual(row[3], trace[i - 1][3])
+        self.assertEqual(self.status(image), [0, 8, 0, 1, 1, 1])
+
+    def test_failures_report_specific_cause_and_preserve_primary_error(self):
+        package, _, _ = self.package()
+        for flag, error, touched in [('installer_fail_read', 3, 0),
+                ('installer_fail_seek', 3, 0), ('installer_fail_alloc', 8, 0),
+                ('installer_fail_erase', 10, 1), ('installer_fail_write', 11, 1),
+                ('installer_fail_readback', 12, 1), ('installer_corrupt_readback', 12, 1),
+                ('storage_fail_close', 14, 1), ('storage_blocked', 1, 0)]:
+            with self.subTest(flag=flag):
+                image = self.image(package); self.flag(image, flag)
+                self.assertEqual(image.call('installer_test_install'), 0)
+                self.assertEqual(self.status(image)[2], error)
+                self.assertEqual(self.status(image)[5], touched)
+                self.assertNotEqual(self.status(image)[1], 8)
+        image = self.image(package)
+        self.flag(image, 'installer_fail_read'); self.flag(image, 'storage_fail_close')
+        self.assertEqual(image.call('installer_test_install'), 0)
+        self.assertEqual(self.status(image)[2], 3)
+
+    def test_checksum_failure_is_read_only_and_retry_clears_error(self):
+        package, _, _ = self.package(8)
+        # Change the stored CRC, leaving relocation targets valid so this
+        # exercises checksum rejection rather than earlier table validation.
+        corrupt = bytearray(package); corrupt[-1] ^= 1
+        image = self.image(corrupt)
+        self.assertEqual(image.call('installer_test_install'), 0)
+        self.assertEqual(self.status(image)[1:3], [2, 9])
+        self.assertEqual(self.status(image)[5], 0)
+        self.assertEqual(image.read_word('installer_erase_count'), 0)
+        image.cpu.mem_write(image.symbols['installer_input'], bytes(package))
+        self.assertEqual(image.call('installer_test_install'), 1)
+        self.assertEqual(self.status(image)[2], 0)
+
     def package(self, count=3000):
         positions = [4, 8, 12, 16] + list(range(28, 28 + (count - 4) * 4, 4))
         size = positions[-1] + 4
@@ -110,6 +163,26 @@ class StreamedInstaller(unittest.TestCase):
 class VerifiedAssetCache(unittest.TestCase):
     image = StreamedInstaller.image
     flag = StreamedInstaller.flag
+    status = StreamedInstaller.status
+    trace = StreamedInstaller.trace
+
+    def test_cache_hit_and_refresh_report_distinct_stages(self):
+        image = self.image(self.asset())
+        self.assertEqual(self.install(image), 1)
+        self.assertEqual(self.status(image), [1, 8, 0, 1, 1, 1])
+        self.flag(image, 'installer_trace_count', 0)
+        self.assertEqual(self.install(image), 1)
+        self.assertEqual([row[1] for i, row in enumerate(self.trace(image))
+            if not i or row[1] != self.trace(image)[i - 1][1]], [0, 2, 3, 8])
+        self.assertEqual(self.status(image), [1, 8, 0, 1, 1, 0])
+
+    def test_cache_failure_reports_write_and_record_errors(self):
+        for flag, error in [('installer_fail_write', 11), ('storage_fail_record', 16),
+                            ('installer_fail_erase', 10), ('installer_fail_readback', 12)]:
+            image = self.image(self.asset()); self.flag(image, flag)
+            self.assertEqual(self.install(image), 0)
+            self.assertEqual(self.status(image)[2], error)
+            self.assertEqual(image.read_word('storage_busy'), 0)
     def asset(self, size=9000):
         return bytes((i * 37 + i // 256) & 255 for i in range(size))
 

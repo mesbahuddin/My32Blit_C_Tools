@@ -62,3 +62,11 @@ deterministic mixed manifests, custom report paths and output-collision rejectio
 The existing ARM incremental build test additionally checks report creation,
 no-op stability and regeneration after deletion. The feature adds build reports
 without changing firmware or asset encoding. [Fields and limits](asset_budget.md).
+
+## Optional installer feedback
+
+The current full strict gate passes **90 checks** with no skips/expected failures.
+Five additional ARM tests observe actual installer/cache callbacks to verify
+bounded progress, stage order, error classification/first-cause retention,
+read-only checksum rejection and retry, and cache-hit/refresh behavior.
+[Host results and pending physical UI gates](../../My32Blit_C/docs/18_optional_installer_feedback.md).

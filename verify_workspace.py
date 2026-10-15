@@ -176,8 +176,10 @@ def main():
                                     '-I' + str(WORKSPACE / 'My32Blit_C/src/apps/launcher'), '-fno-builtin',
                                     str(fixtures / 'installer_fixture.c'),
                                     str(WORKSPACE / 'My32Blit_C/src/apps/launcher/flash_installer.c'),
+                                    str(WORKSPACE / 'My32Blit_C/src/apps/launcher/flash_status.c'),
                                     str(WORKSPACE / 'My32Blit_C/src/apps/launcher/flash_cache.c'),
                                     '-Wl,-u,cache_test_install', '-Wl,-u,installer_test_validate',
+                                    '-Wl,-u,installer_test_status',
                                     '-T' + str(fixtures / 'storage_fixture.ld'), '-Wl,-e,installer_test_install',
                                     '-lgcc', '-o', str(cpu_dir / 'installer.elf')]
                 success = run_command(command, output_dir / 'installer-compile.log', report['commands']) and success
