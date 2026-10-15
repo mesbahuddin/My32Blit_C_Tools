@@ -3,7 +3,10 @@
 The maintained verifier now executes production ARM installer/cache logic with
 fault injection, the real write-context guard, and the QSPI driver with actual
 HAL headers and simulated hardware responses. All 52 strict tests and fresh
-firmware/template builds pass; device acceptance remains pending. See adjacent
+firmware/template builds pass. Device acceptance and final SD cleanup are
+complete: both games passed first/repeat launches, nine controlled recovery
+checks passed on hardware, and physical SD removal/reinsert recovery was
+confirmed. See adjacent
 SDK `docs/13_phase3_storage.md` for exact contracts, report and remaining checks.
 
 P3 firmware requires a current image CRC32 in BLITMETA. Rebuild old binaries with
