@@ -126,7 +126,7 @@ class IncrementalBuild(unittest.TestCase):
         (source / 'raw/one.bin').write_bytes(b'one')
         manifest = source / 'assets.yml'
         with manifest.open('a', encoding='utf-8') as stream:
-            stream.write('\nextra.c:\n  "raw/*.bin": {name: "extra_{filename}"}\n')
+            stream.write('\nextra.c:\n  "raw/**/*.bin": {name: "extra_{filename}"}\n')
         rebuild()
         extra = build / 'assets/extra.c'
         self.assertIn('extra_one', extra.read_text())
@@ -136,6 +136,13 @@ class IncrementalBuild(unittest.TestCase):
         (source / 'raw/two.bin').unlink()
         rebuild()
         self.assertNotIn('extra_two', extra.read_text())
+        (source / 'raw/nested').mkdir()
+        (source / 'raw/nested/deep.bin').write_bytes(b'deep')
+        rebuild()
+        self.assertIn('extra_deep', extra.read_text())
+        (source / 'raw/nested/deep.bin').unlink()
+        rebuild()
+        self.assertNotIn('extra_deep', extra.read_text())
 
         Image.new('RGBA', (1, 1), (255, 0, 0, 255)).save(source / 'sample.png')
         Image.new('RGBA', (2, 1), (255, 0, 0, 255)).save(source / 'palette.png')
