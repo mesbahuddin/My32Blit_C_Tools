@@ -18,7 +18,7 @@ python -m venv My32Blit_C_Tools/.venv
 
 Each invocation creates a fresh timestamped build below `My32Blit_C/build/verification/` or `--build-root <directory>`. Logs contain versions, configure/build output including warnings, linked memory/sprite evidence, individual test results and `verification.json`. Compiler/OS startup errors fail the run. On this Codex host ARM executable startup requires the approved external execution path because the sandbox reports an Illegal System DLL Relocation error.
 
-Strict full verification fails on ordinary failures, remaining expected failures or skipped checks. The current P5 run has 69 passing checks and no expected failures/skips. Historical P0 reports deliberately reproduced four failures; those baseline reports do not describe current release status.
+Strict full verification fails on ordinary failures, remaining expected failures or skipped checks. The current P5 run has 70 passing checks and no expected failures/skips. Historical P0 reports deliberately reproduced four failures; those baseline reports do not describe current release status.
 
 `--tools-only` intentionally omits ARM artifacts/emulation/incremental build checks and reports skipped tests. `--tools-only --strict` still rejects failures/expected failures but allows those explicit skips; it is a fast subset, never the full release gate.
 
