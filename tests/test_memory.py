@@ -36,7 +36,7 @@ class ArmImage:
         address = self.symbols[name]
         if 0x90000000 <= address < 0x92000000:
             address += self.flash_offset
-        self.cpu.emu_start(address | 1, 0x00100000, count=1000000)
+        self.cpu.emu_start(address | 1, 0x00100000, count=getattr(self, 'instruction_budget', 1000000))
         if self.cpu.reg_read(UC_ARM_REG_PC) != 0x00100000:
             raise AssertionError('ARM routine exceeded its instruction budget')
         return self.cpu.reg_read(UC_ARM_REG_R0)

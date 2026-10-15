@@ -175,9 +175,32 @@ def main():
                                     '-I' + str(WORKSPACE / 'My32Blit_C/src/apps/launcher'), '-fno-builtin',
                                     str(fixtures / 'installer_fixture.c'),
                                     str(WORKSPACE / 'My32Blit_C/src/apps/launcher/flash_installer.c'),
-                                    '-T' + str(fixtures / 'input_fixture.ld'), '-Wl,-e,installer_test_install',
+                                    str(WORKSPACE / 'My32Blit_C/src/apps/launcher/flash_cache.c'),
+                                    '-Wl,-u,cache_test_install', '-Wl,-u,installer_test_validate',
+                                    '-T' + str(fixtures / 'storage_fixture.ld'), '-Wl,-e,installer_test_install',
                                     '-lgcc', '-o', str(cpu_dir / 'installer.elf')]
                 success = run_command(command, output_dir / 'installer-compile.log', report['commands']) and success
+                command = common + ['-I' + str(fixtures / 'stubs'),
+                                    '-I' + str(WORKSPACE / 'My32Blit_C/src/sdk/engine'),
+                                    '-I' + str(WORKSPACE / 'My32Blit_C/src/apps/launcher'),
+                                    str(fixtures / 'safety_fixture.c'),
+                                    str(WORKSPACE / 'My32Blit_C/src/apps/launcher/flash_safety.c'),
+                                    '-Wl,-u,safety_end', '-Wl,-u,safety_callback',
+                                    '-T' + str(fixtures / 'input_fixture.ld'), '-Wl,-e,safety_begin',
+                                    '-o', str(cpu_dir / 'safety.elf')]
+                success = run_command(command, output_dir / 'safety-compile.log', report['commands']) and success
+                sdk_root = WORKSPACE / 'My32Blit_C'
+                command = common + ['-DSTM32H750xx', '-DUSE_HAL_DRIVER', '-fno-builtin',
+                                    '-I' + str(sdk_root / 'src/platform/bsp'),
+                                    '-I' + str(sdk_root / 'src/platform/utils'),
+                                    '-I' + str(sdk_root / 'st'), '-I' + str(sdk_root / 'st/CMSIS'),
+                                    '-I' + str(sdk_root / 'st/STM32H7xx_HAL_Driver/Inc'),
+                                    str(fixtures / 'qspi_fixture.c'),
+                                    str(sdk_root / 'src/platform/bsp/core/quadspi.c'),
+                                    '-T' + str(fixtures / 'input_fixture.ld'), '-Wl,-e,driver_write',
+                                    '-Wl,-u,driver_erase', '-Wl,-u,driver_read', '-Wl,-u,driver_map',
+                                    '-lgcc', '-o', str(cpu_dir / 'qspi.elf')]
+                success = run_command(command, output_dir / 'qspi-compile.log', report['commands']) and success
                 command = common + [str(fixtures / 'startup_fixture.c'),
                                     str(WORKSPACE / 'My32Blit_C/standalone/startup_user.S'),
                                     '-T' + str(WORKSPACE / 'My32Blit_C/src/sdk/app.ld'),
