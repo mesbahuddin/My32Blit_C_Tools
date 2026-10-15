@@ -201,6 +201,33 @@ def main():
                                     '-Wl,-u,driver_erase', '-Wl,-u,driver_read', '-Wl,-u,driver_map',
                                     '-lgcc', '-o', str(cpu_dir / 'qspi.elf')]
                 success = run_command(command, output_dir / 'qspi-compile.log', report['commands']) and success
+                command = common + ['-fno-builtin',
+                                    '-I' + str(sdk_root / 'ext/fatfs/src'),
+                                    '-I' + str(fixtures / 'stubs'),
+                                    '-I' + str(sdk_root / 'src/sdk/engine'),
+                                    str(fixtures / 'save_fixture.c'),
+                                    str(sdk_root / 'src/sdk/engine/services/save.c'),
+                                    str(sdk_root / 'src/sdk/engine/services/file.c'),
+                                    '-T' + str(fixtures / 'storage_fixture.ld'), '-Wl,-e,save_context',
+                                    '-Wl,-u,save_bind', '-Wl,-u,save_write', '-Wl,-u,save_read',
+                                    '-Wl,-u,save_remove', '-Wl,-u,save_find', '-Wl,-u,save_seed', '-Wl,-u,append_open',
+                                    '-Wl,-u,append_write', '-Wl,-u,append_close', '-Wl,-u,append_close_all',
+                                    '-lc', '-lgcc', '-o', str(cpu_dir / 'save.elf')]
+                success = run_command(command, output_dir / 'save-compile.log', report['commands']) and success
+                command = common + ['-DBLIT_APP_BUILD', '-fno-builtin', '-I' + str(fixtures / 'stubs'),
+                                    str(fixtures / 'bridge_fixture.c'), str(sdk_root / 'standalone/api_bridge.c'),
+                                    '-T' + str(fixtures / 'input_fixture.ld'), '-Wl,-e,bridge_setup',
+                                    '-Wl,-u,bridge_save', '-Wl,-u,bridge_load', '-Wl,-u,bridge_remove',
+                                    '-Wl,-u,bridge_tick', '-Wl,-u,bridge_caps', '-Wl,-u,bridge_optional_calls',
+                                    '-lgcc', '-o', str(cpu_dir / 'bridge.elf')]
+                success = run_command(command, output_dir / 'bridge-compile.log', report['commands']) and success
+                command = common + ['-fno-builtin', '-I' + str(fixtures / 'stubs'),
+                                    str(fixtures / 'audio_fixture.c'),
+                                    str(sdk_root / 'src/sdk/engine/audio/audio.c'),
+                                    '-T' + str(fixtures / 'input_fixture.ld'), '-Wl,-e,audio_prepare',
+                                    '-Wl,-u,audio_reset', '-Wl,-u,audio_state',
+                                    '-lgcc', '-o', str(cpu_dir / 'audio.elf')]
+                success = run_command(command, output_dir / 'audio-compile.log', report['commands']) and success
                 command = common + [str(fixtures / 'startup_fixture.c'),
                                     str(WORKSPACE / 'My32Blit_C/standalone/startup_user.S'),
                                     '-T' + str(WORKSPACE / 'My32Blit_C/src/sdk/app.ld'),
