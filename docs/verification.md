@@ -45,3 +45,7 @@ The 33 examples and Doom/Prince are additional consumers. Use `verify_consumers.
 ## CI
 
 The Tools workflow is manual and targets a self-hosted Windows runner labelled `32blit`, using the same installed compiler/CMake/Ninja/Python versions. It checks out explicit SDK/Boilerplate refs into adjacent folders and installs pinned Python dependencies before the strict gate. No hosted Linux/macOS build is claimed. Provision the runner before dispatching and use the reviewed commit refs after they are pushed. The CI service itself has not been executed from this local session; local Windows preset/strict results are the evidence here. Test/release operations do not publish packages.
+
+## First optional feature: minimal generator
+
+The current strict suite passes **75 checks**, adding five generator checks to the accepted 70-check P5 baseline. These validate metadata/paths/identities, preservation of an existing destination, invalid-input rejection, CLI behavior, and an actual generated project's preset build/package/ARM heap boundaries. The generated package validates at three install offsets. [Generator commands and evidence](project_generator.md). A physical run of the new starter remains unperformed; P5 hardware results are unchanged.

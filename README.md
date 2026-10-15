@@ -4,6 +4,7 @@ A port of the official 32Blit tools to a pure-C compatible pipeline.
 
 ## Tools
 
+- `blit_new.py`: Generate a minimal standalone C game; [usage and validation](docs/project_generator.md).
 - `blit_build.py`: ELF to `.blit` packager (RELO + Metadata).
 - `blit.py`: Read-only package inspection and validation, including install offsets.
 - `blit_pack.py`: Simple binary to C array packer.
@@ -41,6 +42,14 @@ For repeatable offline checks and fresh firmware/template builds, see
 the tested environment in `requirements-verified.txt`; `--strict` rejects
 known audit failures and, in full mode, skipped checks. See
 [P2 tools](docs/phase2.md).
+
+### New minimal game
+
+```powershell
+python blit_new.py ../my_first_game --title "My First Game" --author "Your Name"
+```
+
+Build the generated directory with its `MinSizeRel` configure/build presets. Existing directories are refused. [Generator guide](docs/project_generator.md).
 
 ### Asset Pipeline
 
