@@ -1,0 +1,49 @@
+name: Verified Windows workspace
+on:
+  workflow_dispatch:
+    inputs:
+      sdk_ref:
+        description: Reviewed SDK commit or branch (must be pushed)
+        required: true
+        default: main
+      boilerplate_ref:
+        description: Reviewed Boilerplate commit or branch (must be pushed)
+        required: true
+        default: main
+permissions:
+  contents: read
+jobs:
+  strict:
+    # Provision the documented tool versions on this runner first.
+    runs-on: [self-hosted, Windows, 32blit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: My32Blit_C_Tools
+      - uses: actions/checkout@v4
+        with:
+          repository: mesbahuddin/My32Blit_C
+          ref: ${{ inputs.sdk_ref }}
+          path: My32Blit_C
+      - uses: actions/checkout@v4
+        with:
+          repository: mesbahuddin/My32Blit_C_Boilerplate
+          ref: ${{ inputs.boilerplate_ref }}
+          path: My32Blit_C_Boilerplate
+      - name: Install pinned verification environment
+        shell: pwsh
+        run: |
+          python -m venv My32Blit_C_Tools/.venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & My32Blit_C_Tools/.venv/Scripts/python.exe -m pip install -r My32Blit_C_Tools/requirements-verified.txt
+          exit $LASTEXITCODE
+      - name: Fresh builds and strict host/ARM checks
+        shell: pwsh
+        run: |
+          & My32Blit_C_Tools/.venv/Scripts/python.exe -B My32Blit_C_Tools/verify_workspace.py --strict
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-verification
+          path: My32Blit_C/build/verification

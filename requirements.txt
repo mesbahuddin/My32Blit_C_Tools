@@ -1,7 +1,11 @@
-Pillow>=9.0
-construct>=2.9
-bitstring>=3.1
-PyYAML>=5.0
-pyelftools>=0.29
-click>=7.0
-# freetype-py # Optional for TTF support
+# Runtime versions verified on Windows / Python 3.14.3 in P5.
+# Full verification additionally needs requirements-verified.txt (Unicorn).
+bitarray==3.8.1
+bitstring==4.4.0
+click==8.3.3
+colorama==0.4.6
+construct==2.10.70
+freetype-py==2.5.1
+pillow==12.2.0
+pyelftools==0.32
+PyYAML==6.0.3

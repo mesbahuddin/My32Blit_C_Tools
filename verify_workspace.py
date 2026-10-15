@@ -123,7 +123,8 @@ def main():
             for name, source in (('firmware', 'My32Blit_C'), ('boilerplate', 'My32Blit_C_Boilerplate')):
                 build = output_dir / name
                 configure = ['cmake', '-S', str(WORKSPACE / source), '-B', str(build), '-G', 'Ninja',
-                             f'-DCMAKE_TOOLCHAIN_FILE={toolchain.as_posix()}', '-DCMAKE_BUILD_TYPE=MinSizeRel']
+                             f'-DCMAKE_TOOLCHAIN_FILE={toolchain.as_posix()}', '-DCMAKE_BUILD_TYPE=MinSizeRel',
+                             f'-DPython3_EXECUTABLE={Path(sys.executable).as_posix()}']
                 configured = run_command(configure, output_dir / f'{name}-configure.log', report['commands'])
                 built = configured and run_command(['cmake', '--build', str(build)],
                                                      output_dir / f'{name}-build.log', report['commands'])
@@ -277,7 +278,8 @@ def main():
         report['tests_run'] = result.testsRun
         report['known_failures'] = len(result.expectedFailures)
         report['skipped'] = len(result.skipped)
-        success = result.wasSuccessful() and (not args.strict or not result.expectedFailures)
+        success = result.wasSuccessful() and (not args.strict or
+                    (not result.expectedFailures and (args.tools_only or not result.skipped)))
     report['status'] = ('baseline_reproduced_with_known_failures' if success and report.get('known_failures')
                         else 'passed' if success else 'failed')
     report['mode'] = 'tools_only' if args.tools_only else 'fresh_builds_and_tools'
