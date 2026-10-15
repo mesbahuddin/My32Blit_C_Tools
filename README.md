@@ -15,7 +15,7 @@ A port of the official 32Blit tools to a pure-C compatible pipeline.
 
 ## Requirements
 
-Set up a virtual environment and install the required dependencies (Pillow, PyYAML):
+Set up a virtual environment and install the pinned runtime dependencies. For the full ARM test suite use `requirements-verified.txt`:
 
 ```bash
 # Create a virtual environment
@@ -31,15 +31,15 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-For detailed specifications of the image, map, and font compilers, see the **[Asset & Packing Tools Reference Manual](file:///h:/ProgrammingWorkspaces/Programming_32Blit/32Blit_Workspace_C/My32Blit_C_Tools/docs/tools_reference.md)**.
+For detailed specifications of the image, map, and font compilers, see the **[Asset & Packing Tools Reference Manual](docs/tools_reference.md)**.
 
 
 ## Usage
 
 For repeatable offline checks and fresh firmware/template builds, see
-[Phase 0 verification](docs/verification.md). Run `verify_workspace.py` using
+[Workspace verification](docs/verification.md). Run `verify_workspace.py` using
 the tested environment in `requirements-verified.txt`; `--strict` rejects
-known audit failures and skipped checks. The P2 regressions now pass; see
+known audit failures and, in full mode, skipped checks. See
 [P2 tools](docs/phase2.md).
 
 ### Asset Pipeline
